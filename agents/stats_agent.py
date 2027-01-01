@@ -1,5 +1,3 @@
-import random
-
 class StatsTracker:
     def __init__(self):
         self.total_balls = 0
@@ -26,16 +24,17 @@ class StatsTracker:
         if "aggressive" in intent:
             self.aggressive_shots += 1
 
-        # Track runs
-        runs = event.get("runs", 0) if event else random.randint(0, 4)
-        self.total_runs += runs
+        # Track runs only when they were observed as numeric event data.
+        runs = event.get("runs") if isinstance(event, dict) else None
+        if isinstance(runs, int):
+            self.total_runs += runs
 
-        # Track runs per over
-        over = event.get("over", self.current_over) if event else self.current_over
-        self.current_over = over
-        if over not in self.runs_per_over:
-            self.runs_per_over[over] = 0
-        self.runs_per_over[over] += runs
+            over = event.get("over")
+            if isinstance(over, int):
+                self.current_over = over
+                if over not in self.runs_per_over:
+                    self.runs_per_over[over] = 0
+                self.runs_per_over[over] += runs
 
         # Track pressure level
         pressure = insights.get("pressure_level", "medium").lower()

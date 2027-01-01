@@ -1,12 +1,11 @@
 import cv2
-import numpy as np
 import os
-import random
 
 def process_image(image_path: str):
-    """
-    Simulates a vision agent extracting features from an image.
-    Uses basic OpenCV to generate an edge map and detects a simulated ball.
+    """Return deterministic image observations supported by the current CV pipeline.
+
+    This prototype computes an edge map but does not have a trained ball detector
+    or trajectory model, so those observations are explicitly reported unknown.
     """
     try:
         # Read image
@@ -25,27 +24,12 @@ def process_image(image_path: str):
         edge_path = os.path.join("static/uploads", edge_filename)
         cv2.imwrite(edge_path, edges)
         
-        # Simulate ball detection (In a real system, we'd use HoughCircles or a YOLO model)
-        # We will intelligently simulate detection here based on some heuristics or random logic for the prototype
-        
-        # For prototype purposes, let's randomly pick if detection was clear
-        detection_status = random.choice(["clear", "unclear", "clear", "clear"])
-        
-        ball_pos = None
-        if detection_status == "clear":
-            height, width = img.shape[:2]
-            # Simulate a realistic position of a ball
-            ball_pos = {
-                "x": random.randint(int(width * 0.4), int(width * 0.6)),
-                "y": random.randint(int(height * 0.5), int(height * 0.8))
-            }
-
         return {
             "status": "success",
             "edge_map_url": f"/static/uploads/{edge_filename}",
-            "detection": detection_status,
-            "ball_position": ball_pos,
-            "estimated_trajectory": "towards_off_stump" if random.random() > 0.5 else "towards_leg_stump"
+            "detection": "unknown",
+            "ball_position": None,
+            "estimated_trajectory": "unknown",
         }
     except Exception as e:
         return {
