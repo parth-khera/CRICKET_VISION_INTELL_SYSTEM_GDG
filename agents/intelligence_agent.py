@@ -41,6 +41,8 @@ def _smart_simulate(event: dict, context: dict) -> dict:
     phase = context.get('match_phase', 'middle')
     wickets = context.get('wickets', 3)
     runs = event.get('runs', 1)
+    if not isinstance(runs, int):
+        runs = 0
     shot = event.get('shot', 'drive')
 
     pressure = "high" if phase == "death" or wickets >= 7 else ("medium" if phase == "middle" else "low")
@@ -64,16 +66,23 @@ def _smart_simulate(event: dict, context: dict) -> dict:
     }
 
 
-def generate_insights(image_path: str, event: dict, context: dict) -> dict:
+def generate_insights(image_path: str, event: dict, context: dict, mode: str = "real") -> dict:
     """
-    Uses Gemini multimodal API to visually analyze the uploaded photo, generate intelligence,
-    and predict the next ball. Falls back to rich simulation if the API is unavailable.
+    Uses Gemini for real analysis or returns explicitly labeled simulated insights
+    when the caller selects simulation mode.
     """
+    if mode == "simulation":
+        result = _smart_simulate(event, context)
+        result["simulated"] = True
+        return result
+    if mode != "real":
+        return {"error": "Unsupported analysis mode"}
+
     # Always reload .env so changes take effect without server restart
     load_dotenv(override=True)
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
-        return _smart_simulate(event, context)
+        return {"error": "Real analysis requires a configured Gemini API key"}
 
     # Try multiple model names for compatibility with different API key tiers
     models_to_try = [
@@ -125,14 +134,6 @@ def generate_insights(image_path: str, event: dict, context: dict) -> dict:
             logging.warning(f"Model {model_name} failed: {last_error[:80]}")
             continue
 
-    # All models failed — fall back to simulation
+    # All models failed; do not disguise simulated output as real analysis.
     logging.warning(f"All Gemini models failed. Last error: {last_error}")
-    result = _smart_simulate(event, context)
-    if last_error:
-        if "quota" in last_error.lower() or "rate" in last_error.lower():
-            result["api_note"] = "Simulation mode (API quota exhausted). Get a free key at aistudio.google.com"
-        elif "invalid" in last_error.lower() or "key" in last_error.lower():
-            result["api_note"] = "Simulation mode (Invalid API key). Get a free key at aistudio.google.com"
-        else:
-            result["api_note"] = f"Simulation mode ({last_error[:60]})"
-    return result
+    return {"error": "Real vision analysis failed", "api_note": last_error}

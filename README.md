@@ -6,7 +6,7 @@
 
 ## 🚀 Overview
 
-Cricket Vision Intelligence System is designed to analyze cricket matches beyond traditional statistics. Using **Computer Vision + AI (Gemini API)**, it detects shots, classifies deliveries, and generates intelligent insights from match visuals.
+Cricket Vision Intelligence System analyzes cricket images with OpenCV and, when configured, the Gemini API. The current OpenCV pipeline creates an edge map but does not detect the ball or estimate its trajectory. Real event extraction therefore reports unsupported fields, including ball type, as `unknown`.
 
 ---
 
@@ -30,8 +30,8 @@ They fail to capture:
 
 This system processes cricket images and match visuals to generate:
 
-* 🎯 Shot classification (cover drive, pull, etc.)
-* 🎯 Ball type detection (yorker, bouncer, swing)
+* 🎯 Event fields based on available visual observations; unsupported fields are `unknown` in real analysis
+* 🎲 Optional simulation mode with generated events and insights clearly labeled as simulated
 * 🧠 AI-generated insights using Gemini API
 * 📊 Context-aware match analysis
 
@@ -130,11 +130,13 @@ GEMINI_API_KEY=your_api_key_here
 python main.py
 ```
 
+The dashboard defaults to **Real analysis** and requires a valid `GEMINI_API_KEY` for Gemini insights. Select **Simulation (generated example)** in the dashboard to use generated sample events and insights without calling Gemini. Simulated results are labeled and are not added to real match statistics. The `/api/analyze` endpoint accepts the optional multipart field `mode` with values `real` (default) or `simulation`.
+
 ---
 
 ## 📸 Features
 
-* 🎯 Shot detection using computer vision
+* 🎯 OpenCV edge-map generation; ball and shot detection are not currently implemented in the CV pipeline
 * ⚡ Real-time match understanding
 * 🧠 AI-powered insights generation
 * 🖼️ Image-based cricket analysis

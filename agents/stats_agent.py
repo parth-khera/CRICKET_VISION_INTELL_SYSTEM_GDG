@@ -1,8 +1,7 @@
-import random
-
 class StatsTracker:
     def __init__(self):
         self.total_balls = 0
+        self.balls_with_known_runs = 0
         self.shot_distribution = {}
         self.total_runs = 0
         self.aggressive_shots = 0
@@ -13,6 +12,10 @@ class StatsTracker:
 
     def update_stats(self, insights: dict, context: dict = None, event: dict = None):
         if "error" in insights:
+            return
+        if insights.get("simulated") is True or (
+            isinstance(event, dict) and event.get("simulated") is True
+        ):
             return
 
         self.total_balls += 1
@@ -26,16 +29,18 @@ class StatsTracker:
         if "aggressive" in intent:
             self.aggressive_shots += 1
 
-        # Track runs
-        runs = event.get("runs", 0) if event else random.randint(0, 4)
-        self.total_runs += runs
+        # Track runs only when they were observed as numeric event data.
+        runs = event.get("runs") if isinstance(event, dict) else None
+        if type(runs) is int:
+            self.balls_with_known_runs += 1
+            self.total_runs += runs
 
-        # Track runs per over
-        over = event.get("over", self.current_over) if event else self.current_over
-        self.current_over = over
-        if over not in self.runs_per_over:
-            self.runs_per_over[over] = 0
-        self.runs_per_over[over] += runs
+            over = event.get("over")
+            if type(over) is int:
+                self.current_over = over
+                if over not in self.runs_per_over:
+                    self.runs_per_over[over] = 0
+                self.runs_per_over[over] += runs
 
         # Track pressure level
         pressure = insights.get("pressure_level", "medium").lower()
@@ -69,7 +74,11 @@ class StatsTracker:
                 pressure_counts[p] += 1
 
         # Strike rate
-        strike_rate = round((self.total_runs / self.total_balls) * 100, 1) if self.total_balls > 0 else 0.0
+        strike_rate = (
+            round((self.total_runs / self.balls_with_known_runs) * 100, 1)
+            if self.balls_with_known_runs > 0
+            else None
+        )
 
         return {
             "total_balls_processed": self.total_balls,

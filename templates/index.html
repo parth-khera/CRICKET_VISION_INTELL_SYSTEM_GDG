@@ -46,6 +46,12 @@
                     <input type="file" id="fileInput" accept="image/jpeg, image/png">
                     <p class="subtext">JPG or PNG · Gemini analyzes the photo directly</p>
                 </div>
+                <label for="analysisMode">Analysis mode</label>
+                <select id="analysisMode" name="mode">
+                    <option value="real" selected>Real analysis</option>
+                    <option value="simulation">Simulation (generated example)</option>
+                </select>
+                <div id="simulationNotice" class="subtext" style="display:none">Simulation output is generated and excluded from real match statistics.</div>
                 <div id="uploadStatus" class="upload-status" style="display:none"></div>
             </section>
 
