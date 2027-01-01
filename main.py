@@ -53,9 +53,20 @@ async def analyze_image(file: UploadFile = File(...), mode: str = Form("real")):
         # 4. Intelligence Agent (Gemini)
         # Pass the original image to Gemini for real multimodal analysis!
         insights = generate_insights(file_location, event_data, context_data, mode=mode)
+
+        if insights.get("error"):
+            return JSONResponse(
+                status_code=502,
+                content={
+                    "status": "error",
+                    "message": insights["error"],
+                    "insights": insights,
+                },
+            )
         
         # 5. Stats Agent
-        stats_tracker.update_stats(insights, context_data, event_data)
+        if mode == "real":
+            stats_tracker.update_stats(insights, context_data, event_data)
         
         return JSONResponse(content={
             "status": "success",

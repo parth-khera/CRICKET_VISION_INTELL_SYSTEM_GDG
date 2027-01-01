@@ -1,10 +1,13 @@
 import unittest
 from unittest.mock import patch
+from fastapi.testclient import TestClient
 
 from agents import vision_agent
+from agents import structuring_agent
 from agents.structuring_agent import extract_event, simulate_event
 from agents.stats_agent import StatsTracker
 from agents.intelligence_agent import generate_insights
+import main
 
 
 class ExtractEventTests(unittest.TestCase):
@@ -14,7 +17,21 @@ class ExtractEventTests(unittest.TestCase):
             "estimated_trajectory": "towards_off_stump",
         }
 
-        self.assertEqual(extract_event(vision_data), extract_event(vision_data))
+        with patch.object(
+            structuring_agent.random,
+            "choice",
+            side_effect=lambda values: values[structuring_agent.random.choice.call_count % len(values)],
+        ) as random_choice, patch.object(
+            structuring_agent.random,
+            "randint",
+            side_effect=lambda low, high: high if structuring_agent.random.randint.call_count % 2 else low,
+        ) as random_randint:
+            first = extract_event(vision_data)
+            second = extract_event(vision_data)
+
+        self.assertEqual(first, second)
+        random_choice.assert_not_called()
+        random_randint.assert_not_called()
 
     def test_missing_observations_are_unknown(self):
         self.assertEqual(
@@ -80,6 +97,64 @@ class ExtractEventTests(unittest.TestCase):
 
         self.assertEqual(tracker.get_stats()["total_runs"], 4)
         self.assertEqual(tracker.get_stats()["run_rate_chart"]["labels"], [])
+
+    def test_unknown_runs_are_excluded_from_strike_rate_denominator(self):
+        tracker = StatsTracker()
+        insights = {"shot_type": "Drive", "intent": "Rotational"}
+
+        tracker.update_stats(insights, event={"runs": 4, "over": 1})
+        tracker.update_stats(insights, event={"runs": "unknown", "over": "unknown"})
+
+        stats = tracker.get_stats()
+        self.assertEqual(stats["total_balls_processed"], 2)
+        self.assertEqual(stats["strike_rate"], 400.0)
+
+    def test_strike_rate_is_unavailable_until_runs_are_known(self):
+        tracker = StatsTracker()
+        tracker.update_stats({"shot_type": "Drive"}, event={"runs": "unknown"})
+
+        self.assertIsNone(tracker.get_stats()["strike_rate"])
+
+    def test_simulated_events_do_not_update_match_statistics(self):
+        tracker = StatsTracker()
+        tracker.update_stats(
+            {"shot_type": "Drive", "intent": "Aggressive", "simulated": True},
+            event={"runs": 6, "over": 3, "simulated": True},
+        )
+
+        stats = tracker.get_stats()
+        self.assertEqual(stats["total_balls_processed"], 0)
+        self.assertEqual(stats["total_runs"], 0)
+        self.assertEqual(stats["shot_distribution"], {})
+
+    def test_analyze_endpoint_returns_failure_status_for_real_insight_errors(self):
+        upload_path = "static/uploads/review-test.jpg"
+        try:
+            with patch.object(main, "process_image", return_value={"status": "success"}), \
+                 patch.object(main, "get_live_context", return_value={}), \
+                 patch.object(main, "generate_insights", return_value={"error": "Gemini unavailable"}), \
+                 patch.object(main, "stats_tracker", StatsTracker()):
+                response = TestClient(main.app).post(
+                    "/api/analyze",
+                    files={"file": ("review-test.jpg", b"image", "image/jpeg")},
+                )
+        finally:
+            import os
+            if os.path.exists(upload_path):
+                os.remove(upload_path)
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["status"], "error")
+
+    def test_dashboard_has_explicit_simulation_selector(self):
+        with open("templates/index.html", encoding="utf-8") as template:
+            html = template.read()
+        with open("static/js/app.js", encoding="utf-8") as script:
+            js = script.read()
+
+        self.assertIn('id="analysisMode"', html)
+        self.assertIn('value="simulation"', html)
+        self.assertIn("formData.append('mode'", js)
 
     def test_vision_agent_reports_unsupported_observations_as_unknown(self):
         with patch.object(vision_agent.cv2, "imread", return_value=object()), \

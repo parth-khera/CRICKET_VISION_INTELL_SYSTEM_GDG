@@ -4,6 +4,11 @@ let wormChart = null, shotChart = null, pressureChart = null, radarChart = null;
 document.addEventListener('DOMContentLoaded', () => {
     const dropZone = document.getElementById('dropZone');
     const fileInput = document.getElementById('fileInput');
+    const analysisMode = document.getElementById('analysisMode');
+    const simulationNotice = document.getElementById('simulationNotice');
+    analysisMode.addEventListener('change', () => {
+        simulationNotice.style.display = analysisMode.value === 'simulation' ? 'block' : 'none';
+    });
 
     dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
     dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
@@ -34,6 +39,7 @@ async function handleFile(file) {
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('mode', document.getElementById('analysisMode').value);
 
     try {
         const res = await fetch('/api/analyze', { method: 'POST', body: formData });
@@ -50,6 +56,11 @@ async function handleFile(file) {
 }
 
 function updateUI(data) {
+    const isSimulated = data.event?.simulated === true || data.insights?.simulated === true;
+    if (isSimulated) {
+        document.getElementById('uploadStatus').innerText = '🎲 Simulation complete · generated results are excluded from match statistics';
+    }
+
     // 1. Vision
     document.getElementById('edgePreview').src = data.vision.edge_map_url;
     document.getElementById('detectionStatusText').innerText =
@@ -128,7 +139,7 @@ function updateStatsDisplay(stats) {
     // Header
     document.getElementById('valProcessed').innerText = stats.total_balls_processed || 0;
     document.getElementById('valAggression').innerText = stats.aggression_index || '0%';
-    document.getElementById('valSR').innerText = stats.strike_rate || '0.0';
+    document.getElementById('valSR').innerText = stats.strike_rate === null ? 'N/A' : (stats.strike_rate ?? '0.0');
     document.getElementById('valScore').innerText = `${stats.total_runs || 0}/${stats.wickets || 0}`;
 
     // Scorecard bar
@@ -136,7 +147,7 @@ function updateStatsDisplay(stats) {
     document.getElementById('scRuns').innerText = stats.total_runs || 0;
     document.getElementById('scWickets').innerText = stats.wickets || 0;
     document.getElementById('scBalls').innerText = stats.total_balls_processed || 0;
-    document.getElementById('scSR').innerText = stats.strike_rate || '0.0';
+    document.getElementById('scSR').innerText = stats.strike_rate === null ? 'N/A' : (stats.strike_rate ?? '0.0');
     document.getElementById('scAgg').innerText = stats.aggression_index || '0%';
 }
 
